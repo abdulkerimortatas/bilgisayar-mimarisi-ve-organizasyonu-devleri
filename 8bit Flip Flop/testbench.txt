@@ -1,0 +1,101 @@
+`timescale 1ns / 1ps
+
+module tb_program_counter;
+
+    // Test sinyalleri
+    logic       clk;
+    logic       rst;
+    logic       en;
+    logic       jump_en;
+    logic [7:0] jump_addr;
+    logic [7:0] pc;
+
+    // Design modülünün bağlanması
+    program_counter uut (
+        .clk       (clk),
+        .rst       (rst),
+        .en        (en),
+        .jump_en   (jump_en),
+        .jump_addr (jump_addr),
+        .pc        (pc)
+    );
+
+    // Saat üretimi: Periyot = 10 ns (Her 5 ns'de bir terslenir)
+    // Yükselen kenarlar: 5ns, 15ns, 25ns, 35ns, 45ns, 55ns, 65ns, 75ns, 85ns
+    initial begin
+        clk = 1'b0;
+        forever #5 clk = ~clk;
+    end
+
+    // Tablo formatında konsol çıktısı ve doğrulama senaryosu
+    initial begin
+        // EDA Playground EPWave dalga formu kaydı
+        $dumpfile("dump.vcd");
+        $dumpvars(0, tb_program_counter);
+
+        // Tablo Başlığı
+        $display("---------------------------------------------------------------------------------------------------");
+        $display("| %-24s | %-3s | %-2s | %-7s | %-9s | %-11s | %-25s |", 
+                 "Zaman / Olay", "rst", "en", "jump_en", "jump_addr", "pc Ciktisi", "Aciklama");
+        $display("---------------------------------------------------------------------------------------------------");
+
+        // 0 - 12 ns (Başlangıç): Asenkron Reset
+        rst = 1'b1; en = 1'b0; jump_en = 1'b0; jump_addr = 8'd0;
+        #5; // t = 5 ns
+        $display("| %-24s |  %0b  | %0b  |    %0b    |    %-6d |     %-7d | %-25s |", 
+                 "0 - 12 ns (Baslangic)", rst, en, jump_en, jump_addr, pc, "Asenkron Reset");
+        #7; // t = 12 ns oldu
+
+        // 15 ns (1. Saat Vuruşu) -> pc = 1
+        rst = 1'b0; en = 1'b1; jump_en = 1'b0; jump_addr = 8'd0;
+        #4; // t = 16 ns (15 ns yükselen kenarından hemen sonra)
+        $display("| %-24s |  %0b  | %0b  |    %0b    |    %-6d |     %-7d | %-25s |", 
+                 "15 ns (1. Saat Vurusu)", rst, en, jump_en, jump_addr, pc, "Ardisil artis (PC + 1)");
+
+        // 25 ns (2. Saat Vuruşu) -> pc = 2
+        #10; // t = 26 ns
+        $display("| %-24s |  %0b  | %0b  |    %0b    |    %-6d |     %-7d | %-25s |", 
+                 "25 ns (2. Saat Vurusu)", rst, en, jump_en, jump_addr, pc, "Ardisil artis (PC + 1)");
+
+        // 35 ns (3. Saat Vuruşu) -> pc = 3
+        #10; // t = 36 ns
+        $display("| %-24s |  %0b  | %0b  |    %0b    |    %-6d |     %-7d | %-25s |", 
+                 "35 ns (3. Saat Vurusu)", rst, en, jump_en, jump_addr, pc, "Ardisil artis (PC + 1)");
+
+        // 45 ns (4. Saat Vuruşu) -> pc = 3 (Duraklatma)
+        #4; // t = 40 ns
+        en = 1'b0;
+        #6; // t = 46 ns
+        $display("| %-24s |  %0b  | %0b  |    %0b    |    %-6d |     %-7d | %-25s |", 
+                 "45 ns (4. Saat Vurusu)", rst, en, jump_en, jump_addr, pc, "Duraklatma (en=0, sabit)");
+
+        // 55 ns (5. Saat Vuruşu) -> pc = 3 (Duraklatma)
+        #10; // t = 56 ns
+        $display("| %-24s |  %0b  | %0b  |    %0b    |    %-6d |     %-7d | %-25s |", 
+                 "55 ns (5. Saat Vurusu)", rst, en, jump_en, jump_addr, pc, "Duraklatma (en=0, sabit)");
+
+        // 65 ns (6. Saat Vuruşu) -> pc = 20 (Atlama / Jump)
+        #4; // t = 60 ns
+        en = 1'b1; jump_en = 1'b1; jump_addr = 8'd20;
+        #6; // t = 66 ns
+        $display("| %-24s |  %0b  | %0b  |    %0b    |    %-6d |     %-7d | %-25s |", 
+                 "65 ns (6. Saat Vurusu)", rst, en, jump_en, jump_addr, pc, "Atlama (Jump -> 20)");
+
+        // 75 ns (7. Saat Vurşu) -> pc = 21 (Yeni adresten artış)
+        #4; // t = 70 ns
+        jump_en = 1'b0;
+        #6; // t = 76 ns
+        $display("| %-24s |  %0b  | %0b  |    %0b    |    %-6d |     %-7d | %-25s |", 
+                 "75 ns (7. Saat Vurusu)", rst, en, jump_en, jump_addr, pc, "Yeni adresten artis");
+
+        // 85 ns (8. Saat Vurşu) -> pc = 22 (Yeni adresten artış)
+        #10; // t = 86 ns
+        $display("| %-24s |  %0b  | %0b  |    %0b    |    %-6d |     %-7d | %-25s |", 
+                 "85 ns (8. Saat Vurusu)", rst, en, jump_en, jump_addr, pc, "Yeni adresten artis");
+
+        $display("---------------------------------------------------------------------------------------------------");
+        #4; // t = 90 ns
+        $finish;
+    end
+
+endmodule
